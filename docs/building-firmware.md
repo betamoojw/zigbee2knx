@@ -54,4 +54,7 @@ The template tests run every class in the firmware's Berry VM, built for the PC:
     python3 tests/test_class_remote.py
     python3 tests/test_knxprod_append.py
 
+The other programs in `tests/` check the product files, the list of issued versions and signing; they need the Python
+package `cryptography`.
+
 `KNXGW_BERRY=/path/to/knxgw-berry` points the tests to a VM built elsewhere.

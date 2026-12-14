@@ -49,7 +49,7 @@ A request produces zero or more operations and then exactly one `done`:
 | `dp_set` | `ch`, `key`, `value`, `vt` | to the instance's link (in the firmware a ZCL command to the Zigbee device, `firmware/main/zlink.c`); `ch.key` belongs in `datapoints.write` |
 | `master_put` | `ch`, `values`, `vt` (per key) | configuration values of one channel, for keys in `datapoints.master`; the firmware does not act on it (the Zigbee classes declare none) |
 | `ko_send` | `ko`, `raw` | sends the object; the object needs the transmit flag |
-| `ko_status` | `ko`, `raw`, `initial` | status object: sent on change, `initial` only fills the shadow; needs the transmit or read flag |
+| `ko_status` | `ko`, `raw`, `initial` | status object: sent on change; `initial` fills the shadow, and only the first one after a start goes on the bus; needs the transmit or read flag |
 | `log` | `kind`, `fields` | a log record; the firmware writes it to its console |
 
 `vt` is the Berry type of the value (`bool`, `int`, `real`, `string`). JSON alone loses it: `json.dump`

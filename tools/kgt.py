@@ -105,7 +105,7 @@ def load_signer(path: str):
     try:
         algo = ec.ECDSA(hashes.SHA256(), deterministic_signing=True)
     except (TypeError, UnsupportedAlgorithm) as e:
-        raise KgtError("deterministic ECDSA (RFC 6979) needs the Python package cryptography 44 or later") from e
+        raise KgtError("deterministic ECDSA (RFC 6979) needs the Python package cryptography 43 or later") from e
 
     def sign(payload: bytes) -> tuple[bytes, bytes]:
         r, s = utils.decode_dss_signature(key.sign(payload, algo))

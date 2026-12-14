@@ -2038,6 +2038,9 @@ static void individual(vdev_t *d, const knx_frame_t *f)
             tx_ctl(d, src, (uint8_t)(0xC3 | seq << 2));
         }
     } else if ((tp & 0xC3) == 0xC2) {   // T_ACK
+        // Only the one that is waited for counts: a partner that got an answer of ours twice acknowledges both. Style 3 of
+        // the state machine, the one for System B (06 Profiles 4.1.2), ignores T_ACK with no answer out and T_NAK with
+        // another number (03_03_04 5.4.3: E08, E09, E11), since AN210/21 also T_ACK with another number while one is out.
         uint8_t seq = (tp >> 2) & 0x0F;
         if (c->on && c->remote == src && c->qc && seq == c->tx_seq) {
             c->qh = (c->qh + 1) % 4;
@@ -2047,19 +2050,17 @@ static void individual(vdev_t *d, const knx_frame_t *f)
             c->sent = 0;
             c->last = now;
             kick(d);
-        } else if (c->on && c->remote == src) {
-            conn_drop(d, "T_ACK with a wrong sequence number");
         }
     } else if ((tp & 0xC3) == 0xC3) {   // T_NAK
         uint8_t seq = (tp >> 2) & 0x0F;
-        if (c->on && c->remote == src && c->qc && seq == c->tx_seq) {
-            if (++c->retries > 3) {
+        if (c->on && c->remote == src && seq == c->tx_seq) {
+            if (!c->qc) {
+                conn_drop(d, "T_NAK, but no answer of ours is out");
+            } else if (++c->retries > 3) {
                 conn_drop(d, "T_NAK repeated");
             } else {
                 kick(d);
             }
-        } else if (c->on && c->remote == src) {
-            conn_drop(d, "T_NAK with a wrong sequence number");
         }
     } else if ((tp & 0xFC) == 0x00) {   // T_Data_Individual: connectionless management
         apdu(d, src, f->tpdu, f->len, false);

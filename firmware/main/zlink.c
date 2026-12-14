@@ -3,7 +3,7 @@
 // Link between a Berry instance and a real Zigbee device. What the class sets in Zigbee2MQTT terms (dp_set) goes
 // out as ZCL; attribute values the device answers or reports come back as dp_event; what the class sends towards KNX
 // (ko_status, ko_send) goes to the device server (vdev.c). After each command the state is
-// read back (the lamp has no reporting configured), so the class sees the real state and updates its status objects.
+// read back, also from a device that reports, so the class sees the real state and updates its status objects.
 // Linked instances are numbered from 100 up and never meet the simulated instances 1..N of "dev N".
 //
 // Availability: every link follows whether its device is there (avail.h has the rules). A change

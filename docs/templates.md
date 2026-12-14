@@ -13,8 +13,11 @@ The host API (the `host.*` functions and the hooks a template provides) is descr
 every VM, one VM per template with every device of the class inside it, and so does the host VM of the tests.
 
 `distill/z2m_to_knx.py` builds the classes from the device definitions of Zigbee2MQTT (exported by
-`distill/dump_z2m.cjs`): it sorts each model into a class or refuses it with a reason, and writes the model table
-into the template. The tests in `tests/` run each class in the host VM ([building-firmware.md](building-firmware.md#tests)).
+`distill/dump_z2m.cjs`): it sorts each model into a class or refuses it with a reason, and writes the manifest and the
+Berry file. The source of a class, with its comments, is in that script, and every run overwrites the files in
+`templates/`: a change to a class belongs into the script ([CONTRIBUTING.md](../CONTRIBUTING.md)). Only the gateway's
+manifest is written by hand. The tests in `tests/` run each class in the host VM
+([building-firmware.md](building-firmware.md#tests)).
 
 ## The embedded template (KGT2)
 
@@ -47,8 +50,15 @@ Firmware images of this project trust the project's release keys only. To run te
 
        openssl ec -in my-template-key.pem -pubout -outform DER | tail -c 65 | xxd -i
 
-3. Give the application a number of your own, outside 0xC000–0xC3FF which this project uses, and generate the
-   product file with `--sign-key my-template-key.pem` or `ZIGBEE2KNX_SIGN_KEY`, or with `--sign-cmd` through a hardware key that keeps the private key
-   ([building-knxprod.md](building-knxprod.md#a-new-application-version)).
+3. Generate the product file with your key and an application number of your own, outside 0xC000–0xC3FF which this
+   project uses:
+
+       python3 tools/knxprod_gen.py templates/<class> --app-number 0xCF07 --app-name "My test" \
+           --sign-key my-template-key.pem -o my-test.xml
+
+   `ZIGBEE2KNX_SIGN_KEY` names the key as well, and `--sign-cmd` signs through a hardware key that keeps the private
+   key ([building-knxprod.md](building-knxprod.md#a-new-application-version)). With such a number the gateway reports the
+   order number and the hardware type of the dimmable light (properties 15 and 78); the class runs all the same (tried
+   with the dimmable light under 0xCF07, from a bench tool, not with ETS).
 
 Keep the private key out of any repository.

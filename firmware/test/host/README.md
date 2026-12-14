@@ -1,9 +1,11 @@
-# Host tests for the KNX side of the firmware
+# Host tests of the firmware
 
-These programs compile the real `main/knx_link.c` and `main/vdev.c` for the PC (`#include` of the source file, stubs for
-FreeRTOS, NVS, UART, timer and the Berry/Zigbee side in `stubs/`) and run them against a virtual clock; `vdev_sem` adds
-the real `main/gw.c` and `main/console.c`. They need no hardware. They do not replace a run on the bus: the NCN5130 timing
-model in `link_sim.c` is written from the datasheet, and nothing here knows what ETS does.
+These programs compile the real sources of `main/` for the PC (`#include` of the source file) and run them against a
+virtual clock: the link layer `knx_link.c`, the device server `vdev.c` (`vdev_sem` with `gw.c` and `console.c`), the
+Zigbee link `zlink.c`, pairing `pair.c` and the rules in headers of their own. `stubs/` holds the headers of ESP-IDF and
+FreeRTOS they need; the functions behind them, and those of the parts a test leaves out, are in the test programs. `zb.c`,
+the part that talks to the Zigbee stack, is in none of them. They need no hardware. They do not replace a run on the
+bus: the NCN5130 timing model in `link_sim.c` is written from the datasheet, and nothing here knows what ETS does.
 
 The device server's task runs as far as one thread can have it: whenever its lock comes free, what waits in its two
 queues is taken through the task's own loop body (`drain()`), as the task's higher priority makes it happen on the
@@ -24,21 +26,23 @@ data entries, a header per chunk and its index, one page stays free, and a blob 
 | `link_fuzz ROUNDS SEED` | random octet streams and frames into the link layer, frames it gives up included |
 | `vdev_cases` | the device server, cases A to G: segment memory and its budget, restore with a failing allocation, repetitions, when the record is saved, a refused status value, 15.15.255, the connection queue |
 | `vdev_case_h` | saving without memory, the limit of the group address list |
-| `vdev_sem` | 297 checks of what the device server and the gateway's own device answer: properties, load states and their error code in PID 28, memory (the limits of PID 56 for reading and writing), restart and master reset, priorities, a template part kept once per content and deleted with its last record, room in the flash, failed writes and their message, the gateway's parameters (LongFrames, the range check), its fault and message objects, the two queues at a central command and at the start, a template not checked again while it runs, a stopped class's values, unloading, frames the link gave up, serial numbers, duplicate addresses, the update flag, the group address limit, the console's number checks and that nothing is printed under the lock; binding from ETS told to begin by the gateway's download and its record, the held status values of a device on the bus once after a start and after its restart (one device every 300 ms), the task watchdog fed for every item the device server takes; a template load that runs out of memory tried three times, a check that finds too little memory tried again without a limit |
+| `vdev_sem` | 308 checks of what the device server and the gateway's own device answer: the transport layer (a repeated or foreign T_ACK or T_NAK is ignored), properties, load states and their error code in PID 28, memory (the limits of PID 56 for reading and writing), restart and master reset, priorities, a template part kept once per content and deleted with its last record, room in the flash, failed writes and their message, the gateway's parameters (LongFrames, the range check), its fault and message objects, the two queues at a central command and at the start, a template not checked again while it runs, a stopped class's values, unloading, frames the link gave up, serial numbers, duplicate addresses, the update flag, the group address limit, the console's number checks and that nothing is printed under the lock; binding from ETS told to begin by the gateway's download and its record, the held status values of a device on the bus once after a start and after its restart (one device every 300 ms), the task watchdog fed for every item the device server takes; a template load that runs out of memory tried three times, a check that finds too little memory tried again without a limit |
 | `vdev_fuzz STEPS SEED GARBAGE GSEED ALLOCFAIL% TXFAIL%` | random management traffic with restarts, damaged records, failing allocations and a refusing link; every restart is compared with the state before it |
 
-Build and run (on the build host, output on a local disk, never into this tree):
+Build and run, with the output outside this tree:
 
+    T=$(mktemp -d)
     cd firmware/test/host
     for t in link_sim link_embed link_fuzz avail_test tplmem_test kgtjson_test zbstart_test ep_pick_test zlink_test pair_test vdev_cases vdev_case_h vdev_sem vdev_fuzz; do
         gcc -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -Wno-format \
-            -I stubs -I ../../main -o "$OUT/$t" "$t.c"
+            -I stubs -I ../../main -o "$T/$t" "$t.c"
     done
-    "$OUT/avail_test" && "$OUT/tplmem_test" && "$OUT/kgtjson_test" && "$OUT/zbstart_test" && "$OUT/ep_pick_test" && "$OUT/zlink_test" && "$OUT/pair_test" && "$OUT/vdev_sem" && "$OUT/link_sim" && "$OUT/vdev_cases" && "$OUT/vdev_fuzz" 150000 31 1 31 1 9
-    "$OUT/vdev_case_h"; "$OUT/link_embed"; "$OUT/link_fuzz" 500 1
+    "$T/avail_test" && "$T/tplmem_test" && "$T/kgtjson_test" && "$T/zbstart_test" && "$T/ep_pick_test" && "$T/zlink_test" && "$T/pair_test" && "$T/vdev_sem" && "$T/link_sim" && "$T/vdev_cases" && "$T/vdev_fuzz" 150000 31 1 31 1 9
+    "$T/vdev_case_h"; "$T/link_embed"; "$T/link_fuzz" 500 1
 
-`avail_test`, `tplmem_test`, `kgtjson_test`, `zbstart_test`, `pair_test`, `vdev_sem`, `link_sim` and `vdev_fuzz` end with a count of failures (`0 failed`, `invariant failures 0`,
-`reboots N (0 with a difference)`) and exit non-zero on one; the case programs print what happened and are read, not asserted. A
-new source file in `main/` that `vdev.c`, `gw.c`, `console.c` or `knx_link.c` calls needs its stub in `stubs/` before these build
-again. The task watchdog of `main/main.c` (`wdt_watch`, `wdt_feed`) is a pair of counters in each harness that needs it
+`avail_test`, `tplmem_test`, `kgtjson_test`, `zbstart_test`, `ep_pick_test`, `zlink_test`, `pair_test`, `vdev_sem`,
+`link_sim` and `vdev_fuzz` end with a count of failures (`0 failed`, `invariant failures 0`, `reboots N (0 with a
+difference)`) and exit non-zero on one; the case programs print what happened and are read, not asserted. A new function
+that one of these sources calls in another file of `main/` needs its stub in the test programs before they build again.
+The task watchdog of `main/main.c` (`wdt_watch`, `wdt_feed`) is a pair of counters in each harness that needs it
 (`vdev_fuzz.c`, `zlink_test.c`, `pair_test.c`).

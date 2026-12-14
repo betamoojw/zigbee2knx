@@ -20,7 +20,11 @@
 // Zigbee TX power: the TULX32 runs from the KNX bus. At the stack's default of 20 dBm its NCN5130 reset while the
 // radio sent under load (2026-11-18, one TULX32: 30 attribute reads and 6 switch commands in 2 min gave 12 resets at
 // 20 dBm and none at 18 dBm; a device joining at 20 dBm once ended in a brownout of the ESP32-C6). BOARD_ZB_TX_DBM caps
-// it (zb.c); the TUL32, powered from USB, keeps the default. The margin between 18 and 20 dBm has not been measured.
+// it (zb.c); the TUL32, powered from USB, keeps the default. The radio driver has no step between 18 and 20 dBm
+// (ieee802154_txpower_convert in ESP-IDF).
+// On this TULX32 18 dBm left no room for another chip on the same 3.3 V (2026-12-14; typ. 75 mA by its datasheet): the
+// voltage fell below 2.92 V during 12 attribute reads, and at times the NCN5130 reset; with that chip held in reset it
+// stayed above 3.27 V (nominal thresholds of the ESP32-C6's brownout detector).
 #pragma once
 #include "sdkconfig.h"
 

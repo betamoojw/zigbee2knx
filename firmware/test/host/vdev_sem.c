@@ -159,12 +159,47 @@ int main(void)
     ck(g_last_tx_n == 1 && sent(0, A, "434007b0") && c->retries == 1, "T_NAK for the answer: sent again");
     conn(A, IA, 0xC2);   // T_ACK seq 0
     ck(c->qc == 0 && c->tx_seq == 1 && g_last_tx_n == 0, "T_ACK takes the answer off the queue");
-    conn(A, IA, 0xC2);   // once more, now unexpected
-    ck(!c->on && sent(0, A, "81"), "unexpected T_ACK: T_Disconnect, connection closed");
+    conn(A, IA, 0xC2);   // once more: the partner got the answer twice and acknowledged both
+    ck(c->on && c->tx_seq == 1 && g_last_tx_n == 0, "the same T_ACK again, no answer out: ignored, the connection stays");
     data(A, IA, 1, DD, 2);
+    ck(g_last_tx_n == 2 && sent(0, A, "c6") && sent(1, A, "474007b0"), "the connection goes on with seq 1");
+    conn(A, IA, 0xC2);
+    ck(c->on && c->qc == 1 && c->tx_seq == 1 && g_last_tx_n == 0, "T_ACK of the answer before while one is out: ignored");
+    conn(A, IA, 0xC3);
+    ck(c->on && c->qc == 1 && c->retries == 0 && g_last_tx_n == 0, "T_NAK with a wrong sequence number: ignored");
+    conn(A, IA, 0xCA);
+    ck(c->on && c->qc == 1 && c->tx_seq == 1 && g_last_tx_n == 0, "T_ACK of an answer not sent yet: ignored");
+    conn(B, IA, 0xC6);
+    ck(c->on && c->qc == 1 && c->tx_seq == 1 && g_last_tx_n == 0, "T_ACK with the right number from another partner: ignored");
+    conn(B, IA, 0xC7);
+    ck(c->on && c->qc == 1 && c->retries == 0 && g_last_tx_n == 0, "T_NAK with the right number from another partner: ignored");
+    conn(A, IA, 0xC6);
+    ck(c->qc == 0 && c->tx_seq == 2 && g_last_tx_n == 0, "the T_ACK that was waited for");
+    conn(A, IA, 0xCB);
+    ck(!c->on && sent(0, A, "81"), "T_NAK with the right number, no answer out: T_Disconnect, connection closed");
+    data(A, IA, 2, DD, 2);
     ck(g_last_tx_n == 1 && sent(0, A, "81"), "data without a connection: T_Disconnect");
     conn(A, IA, 0x80);
     data(A, IA, 0, DD, 2);
+    int again = 0;
+    for (int i = 0; i < 3; i++) {
+        conn(A, IA, 0xC3);
+        again += c->on && g_last_tx_n == 1 && sent(0, A, "434007b0");
+    }
+    conn(A, IA, 0xC3);
+    ck(again == 3 && !c->on && g_last_tx_n == 1 && sent(0, A, "81"), "three T_NAK: sent again each time, the fourth closes");
+    conn(A, IA, 0x80);
+    int went = 0;
+    for (int i = 0; i < 16; i++) {
+        data(A, IA, i, DD, 2);
+        went += c->qc == 1 && c->tx_seq == i;
+        conn(A, IA, (uint8_t)(0xC2 | i << 2));
+        went += c->on && c->qc == 0;
+    }
+    ck(went == 32 && c->rx_seq == 0 && c->tx_seq == 0, "sixteen requests and answers: the numbers go on with 0 after 15");
+    data(A, IA, 0, DD, 2);
+    conn(A, IA, 0xFE);
+    ck(c->on && c->qc == 1 && c->tx_seq == 0 && g_last_tx_n == 0, "T_ACK 15 once more while answer 0 is out: ignored");
     conn(A, IA, 0x80);
     ck(c->on && c->qc == 0 && c->rx_seq == 0 && c->tx_seq == 0, "T_Connect of the same partner starts over");
     s_d[d].prog = true;

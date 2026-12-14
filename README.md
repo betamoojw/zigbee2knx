@@ -25,8 +25,8 @@ KNX bus.
   program that maps KNX to Zigbee. The models a class serves and their quirks come from the device definitions of
   [Zigbee2MQTT](https://github.com/Koenkk/zigbee-herdsman-converters), distilled into KNX functional blocks.
 - **The behaviour travels with the product data.** The Berry program is embedded and signed in the parameter segment
-  of the application. An ETS download brings it into the gateway, so a new device type needs no firmware update. The
-  gateway runs only programs whose signature it trusts.
+  of the application. An ETS download brings it into the gateway, so a new device type needs no firmware update as long
+  as the firmware already passes its Zigbee values on. The gateway runs only programs whose signature it trusts.
 
 ## Concept
 
@@ -58,12 +58,14 @@ alike share one class, and what differs between them is a table in the class's B
 - Another model of an existing class (another lamp that is a dimmable light, another plug) is only a catalog
   product: `distill/knxprod_products.py --append` adds it without touching the signed program, so anybody can build
   and import such a file.
-- A new class (a kind of device not covered yet) is a manifest and a Berry program under [`templates/`](templates/),
-  tested in the host VM ([`tests/`](tests/)). Send it as a pull request: once reviewed, it is signed with the
-  project's release keys and goes out in a product file that every gateway accepts.
+- A new class (a kind of device not covered yet) is a KNX application and a Berry program. The script
+  [`distill/z2m_to_knx.py`](distill/z2m_to_knx.py) holds the source of every class and writes the files in
+  [`templates/`](templates/); the result is tested in the host VM ([`tests/`](tests/)). Send it as a pull request:
+  once reviewed, it is signed with the project's release keys and goes out in a product file that every gateway
+  accepts.
 
-[docs/templates.md](docs/templates.md) describes a class, [docs/building-knxprod.md](docs/building-knxprod.md) the
-product files.
+[CONTRIBUTING.md](CONTRIBUTING.md) says what to change where and how to test it, [docs/templates.md](docs/templates.md)
+describes a class, [docs/building-knxprod.md](docs/building-knxprod.md) the product files.
 
 **Why the programs are signed.** Berry is no sandbox: a program in the gateway can do what the firmware can, on the
 KNX bus and in the Zigbee network. So the gateway runs only programs signed with a key compiled into its firmware. For
@@ -173,18 +175,27 @@ welcome, see [Concept](#concept).
 
 ## Status
 
-Release 0.6.2 moves to esp-zigbee-lib 2.1.0. Development builds of 0.6.2 were tested on a TUL32 from a bench tool over
-a KNXnet/IP tunnel, not with ETS; the last of them differs from the release only in its version number. The update
-from 0.6.1 kept the Zigbee network and the paired devices, and so did the way back to the application of 0.6.1; a
-two-hour load test with two IKEA lights and a plug (switching, dimming and colour temperature with status feedback,
-reading, eight downloads, some with long frames, no restart); a light that was without power for a while, and a plug
-that was reset and paired anew through the pairing window. With the Zigbee storage erased the gateway started without
-forming a network and reported it (fault, message `NET`); with the storage written back the network was there again.
-`zbform yes` has run in the host tests only, not on a device. With test devices built from examples of the Espressif
-SDK: a device that does not exchange a trust center link key stayed in the network, a device kept its own link key
-over a trust center rejoin, and a Zigbee 4.0 device joined with a dynamic link key. The image of the release was then
-written once with its bootloader and partition table but without erasing, as the web installer does; the network, the
-devices and their applications stayed, and switching worked.
+Release 0.6.3 corrects one fault of 0.6.2 and changes nothing else in the firmware: a download could end early. When the
+acknowledgement of an answer came more than three seconds late, for example through a KNXnet/IP tunnel that hung for a
+moment, the gateway sent the answer again as it should, but then closed the connection when its partner acknowledged both
+copies. With a bench tool 0.6.2 failed this way on a TUL32 and on a TULX32, and 0.6.3 kept the connection on both. Whether
+ETS runs into it is not known.
+
+The image of release 0.6.3 was tested on both boards from a bench tool over a KNXnet/IP tunnel, not with ETS. On a TUL32
+with two IKEA lights and a plug: the network, the devices and their applications stayed when it was written without
+erasing; downloads of the gateway and of the three devices; switching and dimming one of the lights with status
+feedback (the other one was without power), and switching the plug. The TULX32 is described below.
+
+Release 0.6.2 moved to esp-zigbee-lib 2.1.0. Its development builds were tested on a TUL32 from the bench tool; the last of
+them differs from the release only in its version number. The update from 0.6.1 kept the Zigbee network and the paired
+devices, and so did the way back to the application of 0.6.1; a two-hour load test with two IKEA lights and a plug
+(switching, dimming and colour temperature with status feedback, reading, eight downloads, some with long frames, no
+restart); a light that was without power for a while, and a plug that was reset and paired anew through the pairing
+window. With the Zigbee storage erased the gateway started without forming a network and reported it (fault, message
+`NET`); with the storage written back the network was there again. `zbform yes` has run in the host tests only, not on a
+device. With test devices built from examples of the Espressif SDK: a device that does not exchange a trust center link
+key stayed in the network, a device kept its own link key over a trust center rejoin, and a Zigbee 4.0 device joined with
+a dynamic link key.
 
 What has run with ETS 6.4.1 on a TUL32 with development builds of 0.6.1: import of the product files in `producer/`
 (0xC000 v4, 0xC001 v5, 0xC002 v6, 0xC003 v4), and updating and downloading the devices of a project, in two steps
@@ -199,26 +210,28 @@ partial downloads, the "Zigbee device reachable" object in both directions, and 
 removed and asked to leave the Zigbee network). With development builds before 0.6: programming the gateway's address
 with its button S1, and inserting devices from the catalog. Devices on the bench: IKEA LED1934G3, LED2201G8 and E2204.
 
-On a TULX32, powered from the bus, a development build of 0.6.1 ran a two-hour load test with an IKEA plug that had
-joined through the pairing window: switching with status feedback, reading, eight downloads, four of them with long
-frames, no restart. The image of release 0.6.1 started there, formed its network and, without a Zigbee device joined,
-took downloads from a bench tool instead of ETS: the gateway's application, then the plug and the white spectrum light
-applications with long frames (the latter seven times, no restart). The image of release 0.6.2 took over a network
-formed there by 0.6.1, kept the gateway's KNX devices and took five downloads, again without a Zigbee device joined.
-On the TULX32 the firmware caps the Zigbee
-transmit power at 18 dBm: at 20 dBm the bus supply did not hold while the radio sent. Not tried on the TULX32: a
-Zigbee device with 0.6.2 (the last run with one was a development build of 0.6.1), ETS itself, pairing from ETS, the
-button S1, and the way back through its recovery system; its bus current with Zigbee running has not been measured.
+On a TULX32, powered from the bus and with no other active load on its 3.3 V, the image of release 0.6.3 ran a one-hour
+load test (switching and dimming with status feedback, reading, eight downloads of the gateway and the light, half of them
+with long frames) without a reset of its KNX transceiver and without a restart. Its Zigbee device was a test light built
+from an example of the Espressif SDK, which had joined through the pairing window with 0.6.2. The update from 0.6.2, which
+kept the network, the light and the applications, ran with an image that differs from the release only in its transmit
+power (12 instead of 18 dBm). Earlier, a development build of 0.6.1 ran a two-hour load test there with an IKEA plug;
+without a Zigbee device joined, the image of 0.6.1 took downloads of the gateway, plug and white spectrum light
+applications, and that of 0.6.2 five downloads. Not tried on the TULX32: ETS itself, pairing from ETS, an IKEA device with
+0.6.2 or 0.6.3, the button S1, and the way back through its recovery system; its bus current with Zigbee running has not
+been measured.
 
-Not done yet: ETS with 0.6.2, pairing from ETS with 0.6.1 or 0.6.2 (last run with 0.6.0; the pairing window ran with
-development builds of 0.6.1 and 0.6.2), the pairing window opened by the gateway's button, the remote class with ETS, long frames through line couplers
-and USB interfaces, ETS with a TULX32 (see above), and installations with more than a few real Zigbee devices. Known
-issues are listed in [docs/getting-started.md](docs/getting-started.md#known-limitations).
+Not done yet: ETS with 0.6.2 or 0.6.3, pairing from ETS with 0.6.1 or later (last run with 0.6.0; the pairing window ran
+with development builds of 0.6.1 and 0.6.2 and with the image of 0.6.2), the pairing window opened by the gateway's button,
+the remote class with ETS, long frames through line couplers and USB interfaces, ETS with a TULX32 (see above), and
+installations with more than a few real Zigbee devices. Known issues are listed in
+[docs/getting-started.md](docs/getting-started.md#known-limitations).
 
 ## Questions and issues
 
 Questions, ideas and reports of what runs go to [Discussions](../../discussions); bugs and requests for new
-devices to [Issues](../../issues/new/choose). Report security problems privately, see [SECURITY.md](SECURITY.md).
+devices to [Issues](../../issues/new/choose). For changes to the code see [CONTRIBUTING.md](CONTRIBUTING.md). Report
+security problems privately, see [SECURITY.md](SECURITY.md).
 
 ## Repository
 

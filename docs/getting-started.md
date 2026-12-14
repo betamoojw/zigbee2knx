@@ -105,10 +105,11 @@ tested yet; if one fails, set the parameter to standard frames.
 
 ## Known limitations
 
-- 0.6.2 has not run with ETS (0.6.1 and earlier have), and on the TULX32 not with a Zigbee device.
+- 0.6.2 and 0.6.3 have not run with ETS (0.6.1 and earlier have).
 - TULX32: ETS itself, pairing from ETS, the button S1 and the way back through its recovery system have not been
   tried on it, and its bus current with Zigbee running has not been measured. The firmware caps its Zigbee transmit
-  power at 18 dBm; at 20 dBm the bus supply did not hold while the radio sent.
+  power at 18 dBm; at 20 dBm the bus supply did not hold while the radio sent. Nothing else should draw from its 3.3 V:
+  with another chip on them (typ. 75 mA) they dropped at 18 dBm as well.
 - Loading a new version of a device class while another device still runs the old one needs memory for both. With
   three classes loaded this may not fit: the device updated last then does not run, and the gateway counts it in its
   fault object (worked out from the code, not yet seen on a device).

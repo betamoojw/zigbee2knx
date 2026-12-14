@@ -11,11 +11,11 @@ once per file (for example `OpenKNXproducer create zigbee-switch` for `zigbee-sw
 
 | File | Application | Version | Catalog section |
 |---|---|---|---|
-| `zigbee-gateway.xml` | 0xC000 Zigbee gateway | 3 | Zigbee2KNX / Gateway |
-| `zigbee-dimmable-light.xml` | 0xC001 dimmable light | 3 | Zigbee2KNX / Lights |
-| `zigbee-white-spectrum-light.xml` | 0xC002 white spectrum light | 4 | Zigbee2KNX / Lights |
-| `zigbee-switch.xml` | 0xC003 switch and plug | 3 | Zigbee2KNX / Plugs and switches |
-| `zigbee-remote.xml` | 0xC004 remote | 2 | Zigbee2KNX / Remotes |
+| `zigbee-gateway.xml` | 0xC000 Zigbee gateway | 4 | Zigbee2KNX / Gateway |
+| `zigbee-dimmable-light.xml` | 0xC001 dimmable light | 5 | Zigbee2KNX / Lights |
+| `zigbee-white-spectrum-light.xml` | 0xC002 white spectrum light | 6 | Zigbee2KNX / Lights |
+| `zigbee-switch.xml` | 0xC003 switch and plug | 4 | Zigbee2KNX / Plugs and switches |
+| `zigbee-remote.xml` | 0xC004 remote | 3 | Zigbee2KNX / Remotes |
 
 The applications use the manufacturer ID M-00FA (KNX Association), as open-source KNX projects do. They are not
 registered with the KNX Association.
@@ -58,10 +58,12 @@ The template is signed with a key the firmware trusts, either from a file (`--si
 `ZIGBEE2KNX_SIGN_KEY`) or through an external signer such as a hardware key (`--sign-cmd CMD` with the signer's public
 key as `--sign-pub HEX` or, by fingerprint from `tools/kgt_trust.json`, `--sign-fpr FPR`). The command gets the
 SHA-256 digest of the payload as hex on stdin and prints the signature r||s as hex; every signature is checked
-before it is used. See [templates.md](templates.md) for working with your own key.
+before it is used. Signing needs the Python package `cryptography`, version 43 or later. See
+[templates.md](templates.md) for working with your own key.
 
 `producer/issued.json` lists every application version that has been given out (imported into an ETS installation).
-Before such a run, raise `knx.application.version` in the manifest: ReplacesVersions is taken from that list, and the
+Before such a run, raise the version of the class in `CLASSES` of `distill/z2m_to_knx.py` and run that script, which
+writes it into the manifest (the gateway's manifest is edited by hand): ReplacesVersions is taken from that list, and the
 generators refuse to write an issued version with other content, or a version that changes the meaning of an object
 number or parameter id of an issued one. After a new version has been imported, `tools/knxprod_gen.py --issued-record
 XML APP_ID` prints its entry for the list. `tests/test_issued.py` checks the producer files against the list.
