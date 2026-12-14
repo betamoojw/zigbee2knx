@@ -17,6 +17,11 @@ parameters, templates) and `coredump`. Writing a new application keeps the Zigbe
 
 The console is on the USB port (USB-Serial-JTAG).
 
+Without an installed ESP-IDF, Espressif's Docker image builds it, from the top of the checkout:
+
+    docker run --rm -v "$PWD:/zigbee2knx" -w /zigbee2knx/firmware -u "$(id -u)" -e HOME=/tmp \
+        espressif/idf:v6.0.1 idf.py build
+
 ## TULX32
 
     cd firmware

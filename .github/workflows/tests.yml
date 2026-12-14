@@ -1,0 +1,104 @@
+# What CONTRIBUTING.md asks for before a pull request, run by GitHub: the host tests of the firmware, the tests of the
+# device classes and of the product files, the files distill/z2m_to_knx.py writes, and the firmware for both boards.
+# It needs no secret, writes nothing to the repository and publishes nothing.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  tests:
+    name: Host and class tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Host tests of the firmware
+        # firmware/test/host/README.md describes the programs. A new *_test.c runs without an entry here.
+        working-directory: firmware/test/host
+        env:
+          UBSAN_OPTIONS: halt_on_error=1
+        run: |
+          for c in *.c; do
+            gcc -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer -Wno-format \
+                -I stubs -I ../../main -o "$RUNNER_TEMP/${c%.c}" "$c"
+          done
+          run() {
+            echo "::group::$*"
+            "$RUNNER_TEMP/$1" "${@:2}"
+            echo "::endgroup::"
+          }
+          for c in *_test.c; do run "${c%.c}"; done
+          run vdev_sem
+          run link_sim
+          run vdev_cases
+          run vdev_case_h
+          run link_embed
+          run link_fuzz 500 1
+          run vdev_fuzz 150000 31 1 31 1 9
+      - name: Device classes, product files and signing
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet cryptography==51.0.1
+          berry/build_hostvm.sh
+          for t in tests/test_*.py; do
+            echo "::group::$t"
+            "$RUNNER_TEMP/venv/bin/python" "$t"
+            echo "::endgroup::"
+          done
+      - name: templates/ is what the script writes
+        # The classes are deleted and written anew: one the script does not write from distill/data/ shows as deleted.
+        # Only the gateway's own template is written by hand.
+        run: |
+          find templates -mindepth 1 -maxdepth 1 -type d ! -name zigbee-gateway -exec rm -r {} +
+          for f in distill/data/*.jsonl; do python3 distill/z2m_to_knx.py "$f"; done
+          if [ -n "$(git status --porcelain templates/)" ]; then
+            git status --short templates/
+            git --no-pager diff templates/
+            echo "::error::templates/ is not what distill/z2m_to_knx.py writes from distill/data/ (see CONTRIBUTING.md)." \
+                "A data file holds the models of its own new class only."
+            exit 1
+          fi
+
+  firmware:
+    name: Firmware for the ${{ matrix.board }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - board: TUL32
+            dir: build-tul32
+            defaults: sdkconfig.defaults
+          - board: TULX32
+            dir: build-tulx
+            defaults: sdkconfig.defaults;sdkconfig.tulx
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build with ESP-IDF 6.0.1
+        env:
+          DIR: ${{ matrix.dir }}
+          DEFAULTS: ${{ matrix.defaults }}
+          IDF: espressif/idf:v6.0.1@sha256:efc19fae2f52fc6873630c668da26aa834139a063b5fb73a46ebc0dbd217b587
+        run: |
+          docker run --rm -v "$PWD:/zigbee2knx" -w /zigbee2knx/firmware "$IDF" \
+              idf.py -B "$DIR" "-DSDKCONFIG=$DIR/sdkconfig" "-DSDKCONFIG_DEFAULTS=$DEFAULTS" build

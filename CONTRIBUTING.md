@@ -97,6 +97,10 @@ Every line has to end without a failure. [firmware/test/host/README.md](firmware
 tests, the fuzzers included. The firmware is built with ESP-IDF 6.0.1, see
 [docs/building-firmware.md](docs/building-firmware.md); no test above replaces that build.
 
+On a pull request GitHub runs these tests and the fuzzers, compares `templates/` with what the script writes, and builds
+the firmware for both boards ([tests.yml](.github/workflows/tests.yml)). For a first contribution, a maintainer has to
+start the run.
+
 ## Trying a class on your own gateway
 
 The released firmware runs only templates signed with the project's keys. Build the firmware with a key of your own in
